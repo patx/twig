@@ -1,4 +1,7 @@
 # Twig
+
+[![twig](https://snapcraft.io/twig/badge.svg)](https://snapcraft.io/twig)
+
 Twig is a small GTK code editor intended for lightweight Linux. 
 It focuses on the basics: one file per window, open/save,
 syntax highlighting, line numbers, find/replace, undo/redo, dirty indicators,

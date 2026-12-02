@@ -6,6 +6,62 @@ import shutil
 import sys
 from pathlib import Path
 
+
+def open_from_sudo(argv):
+    """Run the editor as the desktop user and delegate protected files to sudoedit."""
+    import pwd
+    import subprocess
+
+    user = pwd.getpwuid(int(os.environ["SUDO_UID"]))
+    os.initgroups(user.pw_name, user.pw_gid)
+    os.setgid(user.pw_gid)
+    os.setuid(user.pw_uid)
+    os.environ.update(HOME=user.pw_dir, USER=user.pw_name, LOGNAME=user.pw_name)
+    for name in tuple(os.environ):
+        if name.startswith("SUDO_"):
+            del os.environ[name]
+
+    runtime = Path(f"/run/user/{user.pw_uid}")
+    os.environ["XDG_RUNTIME_DIR"] = str(runtime)
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        sockets = [p for p in runtime.glob("wayland-*") if p.is_socket()]
+        if len(sockets) == 1:
+            os.environ["WAYLAND_DISPLAY"] = sockets[0].name
+
+    editor = os.path.abspath(__file__)
+    normal = []
+    protected = []
+    filenames = argv[1:] if argv[:1] == ["--"] else argv
+    if filenames is argv and any(arg.startswith("-") for arg in argv):
+        if argv == ["--help"]:
+            os.execv(editor, [editor, "--help"])
+        sys.exit("Usage: sudo twig [--] [FILE ...]")
+    for filename in filenames:
+        path = Path(filename).absolute()
+        if os.access(path, os.R_OK | os.W_OK) or (
+            not os.path.lexists(path) and os.access(path.parent, os.W_OK | os.X_OK)
+        ):
+            normal.append(str(path))
+        else:
+            protected.append(str(path))
+    if not protected:
+        os.execv(editor, [editor, *normal])
+
+    # sudoedit runs this editor on user-owned copies and writes back on exit.
+    os.environ["SUDO_EDITOR"] = editor.replace("\\", "\\\\").replace(" ", "\\ ")
+    if normal:
+        subprocess.Popen([editor, "--", *normal])
+    os.execv("/usr/bin/sudoedit", ["sudoedit", "--", *protected])
+
+
+if __name__ == "__main__" and os.geteuid() == 0 and os.environ.get("SUDO_UID") not in (None, "0"):
+    if os.environ.get("SNAP") or Path("/.flatpak-info").exists():
+        sys.exit("Use the native Twig installation for sudo editing.")
+    try:
+        open_from_sudo(sys.argv[1:])
+    except (KeyError, OSError, ValueError) as exc:
+        sys.exit(f"Unable to start Twig for the calling user: {exc}")
+
 try:
     import gi
 
@@ -83,14 +139,16 @@ def read_text_file(path):
     return data.decode("utf-8", errors="replace"), "utf-8"
 
 
-def write_text_file(path, text, encoding):
+def write_text_file(path, text, encoding, *, create=False):
     target_encoding = encoding or "utf-8"
     try:
-        Path(path).write_text(text, encoding=target_encoding)
-        return target_encoding
+        data = text.encode(target_encoding)
     except UnicodeEncodeError:
-        Path(path).write_text(text, encoding="utf-8")
-        return "utf-8"
+        target_encoding = "utf-8"
+        data = text.encode(target_encoding)
+    with Path(path).open("xb" if create else "wb") as output:
+        output.write(data)
+    return target_encoding
 
 
 def install_css():
@@ -158,6 +216,7 @@ class TwigWindow(Gtk.ApplicationWindow):
         self.app = app
         self.path = Path(path).resolve() if path else None
         self.encoding = "utf-8"
+        self.create_on_save = False
         self.find_dialog = None
         self.editor_font_size = DEFAULT_EDITOR_FONT_SIZE
         self.editor_css_name = f"twig-editor-{id(self):x}"
@@ -304,12 +363,17 @@ class TwigWindow(Gtk.ApplicationWindow):
         self.buffer.set_language(manager.guess_language(filename, content_type))
 
     def load(self):
+        self.create_on_save = False
         try:
             text, self.encoding = read_text_file(self.path)
         except OSError as exc:
-            self.show_error("Open failed", str(exc))
-            self.path = None
+            if isinstance(exc, FileNotFoundError) and self.path.parent.is_dir():
+                self.create_on_save = True
+            else:
+                self.show_error("Open failed", str(exc))
+                self.path = None
             text = ""
+            self.encoding = "utf-8"
         self.buffer.set_text(text)
         self.apply_language()
         self.buffer.set_modified(False)
@@ -317,20 +381,22 @@ class TwigWindow(Gtk.ApplicationWindow):
         self.update_title()
 
     def save(self, path=None):
-        if path:
-            self.path = Path(path).resolve()
-        if not self.path:
+        destination = Path(path).resolve() if path else self.path
+        if not destination:
             return self.save_as()
 
         start = self.buffer.get_start_iter()
         end = self.buffer.get_end_iter()
         text = self.buffer.get_text(start, end, True)
         try:
-            self.encoding = write_text_file(self.path, text, self.encoding)
+            self.encoding = write_text_file(destination, text, self.encoding,
+                                            create=self.create_on_save and path is None)
         except (OSError, UnicodeError) as exc:
             self.show_error("Save failed", str(exc))
             return False
 
+        self.path = destination
+        self.create_on_save = False
         self.apply_language()
         self.buffer.set_modified(False)
         self.update_title()

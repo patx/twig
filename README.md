@@ -35,6 +35,15 @@ sudo apt install appstream desktop-file-utils
 ./twig.py path/to/file.py
 ```
 
+From a desktop terminal, `twig notes.txt` opens the file or starts a blank
+document at that path. Press Ctrl+S to create it. Closing an untouched new
+document leaves the directory as it was.
+
+With a native installation, use `sudo twig /etc/example.conf` for a protected
+file. The window runs as your desktop user. Save and close it for
+`sudoedit` to apply your changes under the system's sudo policy.
+Snap and Flatpak installations use their normal file permissions.
+
 ## Install
 
 ```sh
@@ -67,7 +76,7 @@ flatpak run org.flatpak.Builder --force-clean --user --install --install-deps-fr
 flatpak run io.github.patx.twig
 ```
 
-The Flatpak manifest expects the `v0.1.1` tag to exist on
+The Flatpak manifest expects the `v0.1.2` tag to exist on
 `https://github.com/patx/twig.git` before it is submitted to Flathub.
 
 ## Shortcuts

@@ -1,4 +1,4 @@
-.TH TWIG 1 "June 2026" "Twig 0.1.1" "User Commands"
+.TH TWIG 1 "December 2026" "Twig 0.1.2" "User Commands"
 .SH NAME
 twig \- lightweight GTK code editor
 .SH SYNOPSIS
@@ -9,6 +9,14 @@ twig \- lightweight GTK code editor
 is a small GTK code editor for lightweight Linux desktops. It opens each file
 in a separate window and supports syntax highlighting, line numbers, find and
 replace, undo and redo, and save-before-close prompts.
+.PP
+A filename that does not yet exist opens as a blank document.
+Save to create it in its existing parent directory.
+.PP
+For a protected file, run
+.B sudo twig /etc/example.conf
+from a desktop terminal with a native installation.
+Save and close the window for sudoedit to write the changes back.
 .SH KEYBOARD SHORTCUTS
 .TP
 .B Ctrl+O

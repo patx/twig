@@ -7,7 +7,7 @@ description: |
   highlighting, line numbers, find/replace, undo/redo, dirty indicators,
   and save-before-close prompts.
 
-version: "0.1.1"
+version: "0.1.2"
 base: core24
 grade: stable
 confinement: strict

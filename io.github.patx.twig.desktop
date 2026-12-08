@@ -2,10 +2,11 @@
 Type=Application
 Name=Twig
 Comment=Lightweight code editor
-Exec=twig %F
+Exec=twig %U
+X-GIO-NoFuse=true
 Icon=io.github.patx.twig
 Terminal=false
 Categories=Utility;TextEditor;
 Keywords=editor;text;code;source;programming;
-MimeType=text/plain;text/x-python;text/x-c;text/x-c++;text/x-shellscript;text/html;text/css;application/javascript;
+MimeType=text/plain;text/x-python;text/x-c;text/x-c++;text/x-shellscript;text/html;text/css;application/javascript;application/x-desktop;
 StartupNotify=true

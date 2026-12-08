@@ -129,8 +129,19 @@ def should_use_headerbar():
     return bool(tokens & HEADERBAR_DESKTOPS)
 
 
+def editor_location(path):
+    if isinstance(path, Gio.File):
+        if not path.is_native():
+            return path
+        path = path.get_path()
+    return Path(path).resolve() if path else None
+
+
 def read_text_file(path):
-    data = Path(path).read_bytes()
+    if isinstance(path, Gio.File):
+        _success, data, _etag = path.load_contents(None)
+    else:
+        data = Path(path).read_bytes()
     for encoding in ("utf-8", "utf-8-sig", "latin-1"):
         try:
             return data.decode(encoding), encoding
@@ -146,8 +157,11 @@ def write_text_file(path, text, encoding, *, create=False):
     except UnicodeEncodeError:
         target_encoding = "utf-8"
         data = text.encode(target_encoding)
-    with Path(path).open("xb" if create else "wb") as output:
-        output.write(data)
+    if isinstance(path, Gio.File):
+        path.replace_contents(data, None, False, Gio.FileCreateFlags.NONE, None)
+    else:
+        with Path(path).open("xb" if create else "wb") as output:
+            output.write(data)
     return target_encoding
 
 
@@ -214,7 +228,7 @@ class TwigWindow(Gtk.ApplicationWindow):
     def __init__(self, app, path=None):
         super().__init__(application=app)
         self.app = app
-        self.path = Path(path).resolve() if path else None
+        self.path = editor_location(path)
         self.encoding = "utf-8"
         self.create_on_save = False
         self.find_dialog = None
@@ -245,6 +259,8 @@ class TwigWindow(Gtk.ApplicationWindow):
 
     @property
     def title_name(self):
+        if isinstance(self.path, Gio.File):
+            return self.path.get_basename() or self.path.get_uri()
         return self.path.name if self.path else UNTITLED
 
     def _build_actions(self):
@@ -356,9 +372,9 @@ class TwigWindow(Gtk.ApplicationWindow):
             self.buffer.set_language(None)
             return
 
-        filename = str(self.path)
+        filename = self.title_name if isinstance(self.path, Gio.File) else str(self.path)
         content_type = None
-        if self.path.exists():
+        if isinstance(self.path, Gio.File) or self.path.exists():
             content_type, _uncertain = Gio.content_type_guess(filename, None)
         self.buffer.set_language(manager.guess_language(filename, content_type))
 
@@ -366,7 +382,7 @@ class TwigWindow(Gtk.ApplicationWindow):
         self.create_on_save = False
         try:
             text, self.encoding = read_text_file(self.path)
-        except OSError as exc:
+        except (OSError, GLib.Error) as exc:
             if isinstance(exc, FileNotFoundError) and self.path.parent.is_dir():
                 self.create_on_save = True
             else:
@@ -391,7 +407,7 @@ class TwigWindow(Gtk.ApplicationWindow):
         try:
             self.encoding = write_text_file(destination, text, self.encoding,
                                             create=self.create_on_save and path is None)
-        except (OSError, UnicodeError) as exc:
+        except (OSError, UnicodeError, GLib.Error) as exc:
             self.show_error("Save failed", str(exc))
             return False
 
@@ -410,7 +426,9 @@ class TwigWindow(Gtk.ApplicationWindow):
         )
         dialog.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Save", Gtk.ResponseType.OK)
         dialog.set_do_overwrite_confirmation(True)
-        if self.path:
+        if isinstance(self.path, Gio.File):
+            dialog.set_current_name(self.title_name)
+        elif self.path:
             dialog.set_filename(str(self.path))
         response = dialog.run()
         filename = dialog.get_filename()
@@ -607,7 +625,7 @@ class TwigWindow(Gtk.ApplicationWindow):
     def open_files(self, paths):
         for index, path in enumerate(paths):
             if index == 0 and self.is_empty_untitled():
-                self.path = Path(path).resolve()
+                self.path = editor_location(path)
                 self.load()
             else:
                 self.app.open_window(path)
@@ -619,7 +637,10 @@ class TwigWindow(Gtk.ApplicationWindow):
 
     def update_title(self):
         dirty = "*" if self.buffer.get_modified() else ""
-        name = str(self.path) if self.path else self.title_name
+        if isinstance(self.path, Gio.File):
+            name = self.path.get_uri()
+        else:
+            name = str(self.path) if self.path else self.title_name
         title = f"{dirty}{name} - Twig"
         self.set_title(title)
         if self.headerbar:
@@ -919,7 +940,7 @@ class TwigApp(Gtk.Application):
 
     def do_open(self, files, _n_files, _hint):
         for file in files:
-            self.open_window(file.get_path())
+            self.open_window(file)
 
     def open_window(self, path=None):
         window = TwigWindow(self, path)

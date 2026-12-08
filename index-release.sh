@@ -24,7 +24,6 @@ gzip -n -c Packages > Packages.gz
     echo 'Architectures: amd64'
     echo 'Acquire-By-Hash: yes'
     echo "Date: $(LC_ALL=C date -Ru)"
-    echo "Valid-Until: $(LC_ALL=C date -Ru -d '+30 days')"
     echo 'SHA256:'
     for file in Packages Packages.gz; do
         digest=$(sha256sum "$file" | cut -d ' ' -f 1)

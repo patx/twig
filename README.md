@@ -117,6 +117,5 @@ Build with `make deb`. Set `DEB_VERSION` to a new Debian revision when
 releasing packaging changes for the same Twig version. From the project root,
 run `GNUPGHOME=/path/to/signing-home ./index-release.sh dist/PACKAGE.deb`
 with the ErdOS archive signing key. Commit the package and signed
-`docs/downloads/` directory to Gitman. Refresh the signed index before its
-30-day expiry using the exact published package. ErdOS configures this flat
+`docs/downloads/` directory to Gitman. ErdOS configures this flat
 APT repository through its archive-keyring package.

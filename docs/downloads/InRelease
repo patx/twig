@@ -1,0 +1,19 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+Origin: Twig
+Label: Twig
+Architectures: amd64
+Acquire-By-Hash: yes
+Date: Tue, 08 Dec 2026 08:31:27 +0000
+Valid-Until: Thu, 07 Jan 2027 08:31:27 +0000
+SHA256:
+ caa7586a45d9887773460488028fd5ee1dd4bd29abd722ab8150ca7ecbd2d678 874 Packages
+ f061cbbeca921ee2d65a4432fbf87387fc09695337bdf596170551fd2eb4e63e 579 Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYIAB0WIQRq8bAZYIypzKfqMuNqxlWW6eT4PQUCaxfAXwAKCRBqxlWW6eT4
+PU8oAQD0l3qJOg1ZViazAulXkkT+OFZJJH1tX8OLaHun4qGrpwEA0GcmaQ2ZLNOG
+MnJ1v6yX8u20hFoBqEkeTqrPHlRJWwk=
+=SmRt
+-----END PGP SIGNATURE-----

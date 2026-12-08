@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+case "$1" in
+    configure|abort-upgrade|abort-deconfigure|abort-remove)
+        update-alternatives --install /usr/bin/editor editor /usr/bin/twig 60
+        ;;
+esac

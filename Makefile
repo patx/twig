@@ -10,10 +10,11 @@ DESKTOP_FILE ?= $(APP_ID).desktop
 METAINFO_FILE ?= $(APP_ID).metainfo.xml
 PACKAGE ?= twig
 VERSION ?= 0.1.3
+DEB_VERSION ?= $(VERSION)-1
 DEB_ARCH ?= all
 DEB_BUILD_DIR ?= build/deb
 DEB_ROOT ?= $(DEB_BUILD_DIR)/$(PACKAGE)
-DEB_FILE ?= dist/$(PACKAGE)_$(VERSION)_$(DEB_ARCH).deb
+DEB_FILE ?= dist/$(PACKAGE)_$(DEB_VERSION)_$(DEB_ARCH).deb
 DEB_CHANGELOG_DATE ?= $(shell date -R)
 
 .PHONY: all install uninstall check deb clean-deb
@@ -45,18 +46,21 @@ check:
 	desktop-file-validate "$(DESKTOP_FILE)"
 	appstreamcli validate --no-net "$(METAINFO_FILE)"
 
-deb: check clean-deb
+deb: check
+	rm -rf "$(DEB_ROOT)"
 	$(MAKE) install DESTDIR="$(CURDIR)/$(DEB_ROOT)" PREFIX=/usr
 	install -Dm644 LICENSE "$(DEB_ROOT)/usr/share/doc/$(PACKAGE)/copyright"
 	install -Dm644 README.md "$(DEB_ROOT)/usr/share/doc/$(PACKAGE)/README.md"
 	install -d "$(DEB_ROOT)/usr/share/doc/$(PACKAGE)"
-	printf '%s\n\n%s\n\n%s\n' "$(PACKAGE) ($(VERSION)) stable; urgency=medium" "  * Build local Debian package." " -- harrison erd <me@harrisonerd.com>  $(DEB_CHANGELOG_DATE)" | gzip -9n > "$(DEB_ROOT)/usr/share/doc/$(PACKAGE)/changelog.gz"
+	printf '%s\n\n%s\n\n%s\n' "$(PACKAGE) ($(DEB_VERSION)) stable; urgency=medium" "  * Build local Debian package." " -- harrison erd <me@harrisonerd.com>  $(DEB_CHANGELOG_DATE)" | gzip -9n > "$(DEB_ROOT)/usr/share/doc/$(PACKAGE)/changelog.gz"
 	chmod 0644 "$(DEB_ROOT)/usr/share/doc/$(PACKAGE)/changelog.gz"
 	gzip -9n "$(DEB_ROOT)/usr/share/man/man1/twig.1"
 	install -d "$(DEB_ROOT)/DEBIAN"
 	printf '%s\n' \
 		"Package: $(PACKAGE)" \
-		"Version: $(VERSION)" \
+		"Version: $(DEB_VERSION)" \
+		"Breaks: erdos-desktop (<< 1.1.0+3)" \
+		"Replaces: erdos-desktop (<< 1.1.0+3)" \
 		"Section: editors" \
 		"Priority: optional" \
 		"Architecture: $(DEB_ARCH)" \
@@ -67,6 +71,8 @@ deb: check clean-deb
 		" It supports one file per window, syntax highlighting, line numbers," \
 		" find and replace, undo and redo, and save-before-close prompts." \
 		> "$(DEB_ROOT)/DEBIAN/control"
+	ln -s "$(DESKTOP_FILE)" "$(DEB_ROOT)/usr/share/applications/twig.desktop"
+	for script in postinst prerm; do install -m755 "packaging/$$script" "$(DEB_ROOT)/DEBIAN/$$script"; done
 	install -d dist
 	dpkg-deb --build --root-owner-group "$(DEB_ROOT)" "$(DEB_FILE)"
 

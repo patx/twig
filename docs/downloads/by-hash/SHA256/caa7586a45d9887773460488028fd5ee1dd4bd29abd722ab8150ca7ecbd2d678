@@ -1,0 +1,20 @@
+Package: twig
+Architecture: all
+Version: 0.1.3-1
+Priority: optional
+Section: editors
+Maintainer: Harrison Erd <me@harrisonerd.com>
+Depends: python3, python3-gi, gir1.2-gtk-3.0, gir1.2-gtksource-4 | gir1.2-gtksource-3.0
+Breaks: erdos-desktop (<< 1.1.0+3)
+Replaces: erdos-desktop (<< 1.1.0+3)
+Filename: twig_0.1.3-1_all.deb
+Size: 209528
+MD5sum: 7457b5d78efc86f8d3523c0fa6b3a597
+SHA1: d77ab1a224520d8d5811fde1403120b760d5232a
+SHA256: d51ff30453241e445a5e42838f705be0eb9a49921b6cb7067c49945267f6aa1f
+SHA512: 2076b4d03f07044016e15a0fba6e39e29a58f1145f6779b37e1dcfe758595d3028ef11d3282cb05be9811f64c292f50d201b28b71443e71ad904537fcecbd2e5
+Description: Lightweight GTK code editor
+ Twig is a small GTK code editor for lightweight Linux desktops.
+ It supports one file per window, syntax highlighting, line numbers,
+ find and replace, undo and redo, and save-before-close prompts.
+

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+if [ "$1" = remove ]; then
+    update-alternatives --remove editor /usr/bin/twig
+fi

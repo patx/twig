@@ -10,7 +10,7 @@ DESKTOP_FILE ?= $(APP_ID).desktop
 METAINFO_FILE ?= $(APP_ID).metainfo.xml
 PACKAGE ?= twig
 VERSION ?= 0.1.4
-DEB_VERSION ?= $(VERSION)-1
+DEB_VERSION ?= $(VERSION)-2
 DEB_ARCH ?= all
 DEB_BUILD_DIR ?= build/deb
 DEB_ROOT ?= $(DEB_BUILD_DIR)/$(PACKAGE)
@@ -71,7 +71,8 @@ deb: check
 		" It supports one file per window, syntax highlighting, line numbers," \
 		" find and replace, undo and redo, and save-before-close prompts." \
 		> "$(DEB_ROOT)/DEBIAN/control"
-	ln -s "$(DESKTOP_FILE)" "$(DEB_ROOT)/usr/share/applications/twig.desktop"
+	sed '/^.Desktop Entry.$$/a NoDisplay=true' "$(DESKTOP_FILE)" > "$(DEB_ROOT)/usr/share/applications/twig.desktop"
+	desktop-file-validate "$(DEB_ROOT)/usr/share/applications/twig.desktop"
 	for script in postinst prerm; do install -m755 "packaging/$$script" "$(DEB_ROOT)/DEBIAN/$$script"; done
 	install -d dist
 	dpkg-deb --build --root-owner-group "$(DEB_ROOT)" "$(DEB_FILE)"

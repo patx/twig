@@ -2,7 +2,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 source = Path(__file__).resolve().parents[1] / "twig.py"
@@ -42,3 +42,32 @@ class NewFileTests(unittest.TestCase):
         self.window.buffer.set_text("my draft")
         self.assertFalse(self.window.save())
         self.assertEqual(self.path.read_text(), "written elsewhere")
+
+    def test_open_mounts_an_unmounted_uri_and_retries(self):
+        file = Mock(spec=twig.Gio.File)
+        file.is_native.return_value = False
+        file.get_basename.return_value = "example.desktop"
+        file.get_uri.return_value = "admin:///usr/share/applications/example.desktop"
+        not_mounted = twig.GLib.Error.new_literal(
+            twig.Gio.io_error_quark(), "The specified location is not mounted",
+            twig.Gio.IOErrorEnum.NOT_MOUNTED,
+        )
+        contents = "[Desktop Entry]\nName=Example\n"
+        file.load_contents.side_effect = [not_mounted, (True, contents.encode(), None)]
+
+        window = self.app.open_window(file)
+        self.addCleanup(window.destroy)
+        _, operation, _, callback = file.mount_enclosing_volume.call_args.args
+        self.assertIsInstance(operation, twig.Gtk.MountOperation)
+        self.assertFalse(window.view.get_editable())
+        self.assertFalse(window.save())
+
+        result = Mock()
+        callback(file, result)
+
+        file.mount_enclosing_volume_finish.assert_called_once_with(result)
+        self.assertEqual(file.load_contents.call_count, 2)
+        self.assertTrue(window.view.get_editable())
+        start, end = window.buffer.get_bounds()
+        self.assertEqual(window.buffer.get_text(start, end, True), contents)
+        self.error.assert_not_called()

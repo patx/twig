@@ -231,6 +231,7 @@ class TwigWindow(Gtk.ApplicationWindow):
         self.path = editor_location(path)
         self.encoding = "utf-8"
         self.create_on_save = False
+        self.mount_cancellable = None
         self.find_dialog = None
         self.editor_font_size = DEFAULT_EDITOR_FONT_SIZE
         self.editor_css_name = f"twig-editor-{id(self):x}"
@@ -361,6 +362,8 @@ class TwigWindow(Gtk.ApplicationWindow):
         return True
 
     def _on_destroy(self, *_args):
+        if self.mount_cancellable:
+            self.mount_cancellable.cancel()
         Gtk.StyleContext.remove_provider_for_screen(
             Gdk.Screen.get_default(),
             self.editor_css_provider,
@@ -378,11 +381,22 @@ class TwigWindow(Gtk.ApplicationWindow):
             content_type, _uncertain = Gio.content_type_guess(filename, None)
         self.buffer.set_language(manager.guess_language(filename, content_type))
 
-    def load(self):
+    def load(self, *, mount_if_needed=True):
         self.create_on_save = False
         try:
             text, self.encoding = read_text_file(self.path)
         except (OSError, GLib.Error) as exc:
+            if (mount_if_needed and isinstance(self.path, Gio.File)
+                    and isinstance(exc, GLib.Error)
+                    and exc.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_MOUNTED)):
+                self.mount_cancellable = Gio.Cancellable()
+                self.view.set_editable(False)
+                self.update_title()
+                self.path.mount_enclosing_volume(
+                    Gio.MountMountFlags.NONE, Gtk.MountOperation.new(self),
+                    self.mount_cancellable, self.on_location_mounted,
+                )
+                return
             if isinstance(exc, FileNotFoundError) and self.path.parent.is_dir():
                 self.create_on_save = True
             else:
@@ -396,7 +410,28 @@ class TwigWindow(Gtk.ApplicationWindow):
         self.buffer.place_cursor(self.buffer.get_start_iter())
         self.update_title()
 
+    def on_location_mounted(self, file, result, *_args):
+        cancelled = self.mount_cancellable.is_cancelled()
+        self.mount_cancellable = None
+        try:
+            file.mount_enclosing_volume_finish(result)
+        except GLib.Error as exc:
+            if cancelled:
+                return
+            if not exc.matches(Gio.io_error_quark(), Gio.IOErrorEnum.ALREADY_MOUNTED):
+                self.path = None
+                self.view.set_editable(True)
+                self.update_title()
+                if not exc.matches(Gio.io_error_quark(), Gio.IOErrorEnum.FAILED_HANDLED):
+                    self.show_error("Open failed", exc.message)
+                return
+        if not cancelled:
+            self.view.set_editable(True)
+            self.load(mount_if_needed=False)
+
     def save(self, path=None):
+        if self.mount_cancellable:
+            return False
         destination = Path(path).resolve() if path else self.path
         if not destination:
             return self.save_as()
@@ -419,6 +454,8 @@ class TwigWindow(Gtk.ApplicationWindow):
         return True
 
     def save_as(self):
+        if self.mount_cancellable:
+            return False
         dialog = Gtk.FileChooserDialog(
             title="Save File",
             transient_for=self,

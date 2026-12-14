@@ -28,6 +28,37 @@ class NewFileTests(unittest.TestCase):
         self.window = self.app.open_window(self.path)
         self.addCleanup(self.window.destroy)
 
+    def test_cancel_keeps_unsaved_edits_and_discard_is_destructive(self):
+        self.window.buffer.set_text("keep this")
+        self.window.buffer.set_modified(True)
+        def cancel(dialog):
+            self.assertEqual(dialog.get_default_widget(), dialog.get_widget_for_response(twig.Gtk.ResponseType.CANCEL))
+            discard = dialog.get_widget_for_response(twig.Gtk.ResponseType.NO)
+            self.assertTrue(discard.get_style_context().has_class("destructive-action"))
+            return twig.Gtk.ResponseType.CANCEL
+
+        with patch.object(twig.Gtk.MessageDialog, "run", cancel):
+            self.assertFalse(self.window.confirm_save())
+        self.assertTrue(self.window.buffer.get_modified())
+        self.assertFalse(self.path.exists())
+
+    def test_jump_dialog_buttons_and_enter(self):
+        self.window.buffer.set_text("one\ntwo\nthree")
+        with patch.object(self.window, "jump_to_line") as jump:
+            for response in (twig.Gtk.ResponseType.CLOSE, twig.Gtk.ResponseType.OK, None):
+                dialog = twig.JumpToDialog(self.window)
+                dialog.show_all()
+                dialog.line_entry.set_value(2)
+                if response is None:
+                    dialog.line_entry.emit("activate")
+                else:
+                    dialog.get_widget_for_response(response).clicked()
+                if response == twig.Gtk.ResponseType.CLOSE:
+                    jump.assert_not_called()
+                else:
+                    jump.assert_called_once_with(2)
+                jump.reset_mock()
+
     def test_named_buffer_creates_on_first_save(self):
         self.error.assert_not_called()
         self.assertFalse(self.path.exists())

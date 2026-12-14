@@ -494,6 +494,9 @@ class TwigWindow(Gtk.ApplicationWindow):
             "_Save",
             Gtk.ResponseType.YES,
         )
+        discard = dialog.get_widget_for_response(Gtk.ResponseType.NO)
+        discard.get_style_context().add_class("destructive-action")
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
         response = dialog.run()
         dialog.destroy()
 
@@ -688,7 +691,7 @@ class TwigWindow(Gtk.ApplicationWindow):
             transient_for=self,
             modal=True,
             message_type=Gtk.MessageType.ERROR,
-            buttons=Gtk.ButtonsType.OK,
+            buttons=Gtk.ButtonsType.CLOSE,
             text=title,
         )
         dialog.format_secondary_text(detail)
@@ -891,13 +894,13 @@ class FindReplaceDialog(Gtk.Window):
         self.status.set_text(f"Replaced {count} match" + ("" if count == 1 else "es"))
 
 
-class JumpToDialog(Gtk.Window):
+class JumpToDialog(Gtk.MessageDialog):
     def __init__(self, editor):
-        super().__init__(title="Jump To", transient_for=editor, modal=False)
+        super().__init__(text="Jump to line", transient_for=editor,
+                         modal=False, message_type=Gtk.MessageType.OTHER)
         self.editor = editor
-        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
-        self.set_resizable(False)
-        self.set_border_width(8)
+        self.add_buttons("Close", Gtk.ResponseType.CLOSE, "Jump", Gtk.ResponseType.OK)
+        self.connect("response", self.on_response)
 
         self.line_entry = Gtk.SpinButton()
         self.line_entry.set_range(1, max(1, editor.buffer.get_line_count()))
@@ -905,23 +908,15 @@ class JumpToDialog(Gtk.Window):
         self.line_entry.set_value(editor.buffer.get_iter_at_mark(editor.buffer.get_insert()).get_line() + 1)
         self.line_entry.connect("activate", lambda _entry: self.jump())
 
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        row.pack_start(Gtk.Label(label="Line", xalign=0), False, False, 0)
-        row.pack_start(self.line_entry, True, True, 0)
-
-        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        jump_button = Gtk.Button(label="Jump")
-        close_button = Gtk.Button(label="Close")
-        jump_button.connect("clicked", lambda _button: self.jump())
-        close_button.connect("clicked", lambda _button: self.destroy())
-        buttons.pack_start(jump_button, False, False, 0)
-        buttons.pack_start(close_button, False, False, 0)
-
-        outer.pack_start(row, False, False, 0)
-        outer.pack_start(buttons, False, False, 0)
-        self.add(outer)
+        self.line_entry.get_accessible().set_name("Line")
+        self.get_message_area().pack_start(self.line_entry, False, False, 0)
         self.line_entry.grab_focus()
+
+    def on_response(self, _dialog, response):
+        if response == Gtk.ResponseType.OK:
+            self.jump()
+        else:
+            self.destroy()
 
     def jump(self):
         self.editor.jump_to_line(self.line_entry.get_value_as_int())

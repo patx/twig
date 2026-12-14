@@ -2,7 +2,7 @@ Origin: Twig
 Label: Twig
 Architectures: amd64
 Acquire-By-Hash: yes
-Date: Tue, 08 Dec 2026 21:01:23 +0000
+Date: Mon, 14 Dec 2026 07:23:41 +0000
 SHA256:
- 78bcc5a4bc011f1144a6f6b77ef5387a70c0bb19e87fe057ce96df3493969739 874 Packages
- 72e0feb14a3940b5875ff8a9824aad00765c2dc285051edf30078060cdd2a4f5 583 Packages.gz
+ b1df467ba7b5ef740db730c994370eeed15733408fd2ab1d76eee68ee826a323 874 Packages
+ cbbedf5b3243a09e53941b9a30dd78b69004a1230b0ae2c719989f3023c5dd33 581 Packages.gz
